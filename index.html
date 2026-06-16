@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>threejsTest</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas" aria-label="Three.js runner game"></canvas>
+      <div class="hud">
+        <div>
+          <p class="label">Score</p>
+          <p id="score" class="value">0</p>
+        </div>
+        <div>
+          <p class="label">Best</p>
+          <p id="best" class="value">0</p>
+        </div>
+        <div>
+          <p class="label">Speed</p>
+          <p id="speed" class="value">13</p>
+        </div>
+      </div>
+      <div class="controls">
+        <span>A / D</span>
+        <span>Space</span>
+        <span>S / Down</span>
+      </div>
+      <div id="overlay" class="overlay">
+        <h1 id="overlay-title">threejsTest</h1>
+        <p id="overlay-text">A / D move lanes, Space jumps, S or Down crouches.</p>
+        <button id="start-button" type="button">Start</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
