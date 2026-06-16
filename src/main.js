@@ -3,9 +3,21 @@ import * as THREE from 'three';
 
 const canvas = document.querySelector('#game-canvas');
 const app = document.querySelector('#app');
+const scoreLabelEl = document.querySelector('#score-label');
+const bestLabelEl = document.querySelector('#best-label');
+const speedLabelEl = document.querySelector('#speed-label');
 const scoreEl = document.querySelector('#score');
 const bestEl = document.querySelector('#best');
 const speedEl = document.querySelector('#speed');
+const languageLabelEl = document.querySelector('#language-label');
+const languageSelect = document.querySelector('#language-select');
+const controlGridEl = document.querySelector('.control-grid');
+const actionLabelEls = {
+  left: document.querySelector('#label-left'),
+  right: document.querySelector('#label-right'),
+  jump: document.querySelector('#label-jump'),
+  crouch: document.querySelector('#label-crouch'),
+};
 const keyEls = {
   left: document.querySelector('#key-left'),
   right: document.querySelector('#key-right'),
@@ -22,12 +34,6 @@ const startButton = document.querySelector('#start-button');
 
 const ACTIONS = ['left', 'right', 'jump', 'crouch'];
 const RUNNER_ACTIONS = ['left', 'right', 'crouch'];
-const ACTION_LABELS = {
-  left: 'Left',
-  right: 'Right',
-  jump: 'Jump',
-  crouch: 'Crouch',
-};
 const INITIAL_BINDINGS = {
   left: 'KeyA',
   right: 'KeyD',
@@ -38,6 +44,90 @@ const LETTER_CODES = Array.from({ length: 26 }, (_, index) => `Key${String.fromC
 const CONTROL_CHANGE_MIN_SECONDS = 20;
 const CONTROL_CHANGE_MAX_SECONDS = 30;
 const WRONG_KEY_PENALTY = 50;
+const DEFAULT_LANGUAGE = 'en';
+const SUPPORTED_LANGUAGES = ['en', 'zh'];
+const I18N = {
+  en: {
+    appTitle: '3D Runner Prototype',
+    canvasLabel: 'Three.js runner game',
+    score: 'Score',
+    best: 'Best',
+    speed: 'Speed',
+    language: 'Language',
+    currentControls: 'Current controls',
+    left: 'Left',
+    right: 'Right',
+    jump: 'Jump',
+    crouch: 'Crouch',
+    space: 'Space',
+    lettersProgress: 'Letters {used} / {total}',
+    startCountdown: 'Start to begin',
+    paused: 'Paused',
+    gameOverStatus: 'Game over',
+    alphabetCleared: 'Alphabet cleared',
+    nextSwap: 'Next key swap in {seconds}s',
+    finalBoss: 'Final Boss: Space -> {key} in {seconds}s',
+    controlChanged: '{action} -> {key}',
+    wrongKey: 'Wrong key {key} -{points}',
+    startText: 'Follow the live controls. Old keys cost 50 points.',
+    startButton: 'Start',
+    pausedTitle: 'Paused',
+    pausedText: 'Press P, current jump key, or click to continue.',
+    resumeButton: 'Resume',
+    gameOverTitle: 'Game Over',
+    gameOverText: 'Press R, Space, or click to restart.',
+    restartButton: 'Restart',
+    clearTitle: 'Clear!',
+    clearText: 'You survived the full alphabet. The Space boss has fallen.',
+    playAgainButton: 'Play Again',
+  },
+  zh: {
+    appTitle: '3D 跑酷原型',
+    canvasLabel: 'Three.js 跑酷游戏',
+    score: '分数',
+    best: '最佳',
+    speed: '速度',
+    language: '语言',
+    currentControls: '当前按键',
+    left: '左移',
+    right: '右移',
+    jump: '跳跃',
+    crouch: '下蹲',
+    space: '空格',
+    lettersProgress: '字母 {used} / {total}',
+    startCountdown: '开始后倒计时',
+    paused: '暂停中',
+    gameOverStatus: '游戏结束',
+    alphabetCleared: '字母通关',
+    nextSwap: '{seconds} 秒后换键',
+    finalBoss: '最终 Boss：空格 -> {key}，{seconds} 秒后',
+    controlChanged: '{action} -> {key}',
+    wrongKey: '旧键 {key} -{points}',
+    startText: '跟随实时按键操作。按到旧键会扣 50 分。',
+    startButton: '开始',
+    pausedTitle: '暂停',
+    pausedText: '按 P、当前跳跃键或点击按钮继续。',
+    resumeButton: '继续',
+    gameOverTitle: '游戏结束',
+    gameOverText: '按 R、空格或点击按钮重新开始。',
+    restartButton: '重开',
+    clearTitle: '通关！',
+    clearText: '你用完了 26 个字母，击败了空格 Boss。',
+    playAgainButton: '再来一局',
+  },
+};
+let currentLanguage = SUPPORTED_LANGUAGES.includes(localStorage.getItem('threejsTestLanguage'))
+  ? localStorage.getItem('threejsTestLanguage')
+  : DEFAULT_LANGUAGE;
+
+function t(key, params = {}) {
+  const template = I18N[currentLanguage][key] ?? I18N[DEFAULT_LANGUAGE][key] ?? key;
+  return Object.entries(params).reduce(
+    (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
+    template,
+  );
+}
+
 const LANES = [-3.2, 0, 3.2];
 const PLAYER_Z = 5.2;
 const GROUND_Y = 0;
@@ -83,6 +173,12 @@ const materials = {
   crouchObstacle: new THREE.MeshStandardMaterial({
     color: 0x5577d9,
     roughness: 0.7,
+  }),
+  dodgeObstacle: new THREE.MeshStandardMaterial({
+    color: 0x8b5cf6,
+    roughness: 0.66,
+    emissive: 0x24114f,
+    emissiveIntensity: 0.18,
   }),
   lane: new THREE.MeshStandardMaterial({
     color: 0x342f22,
@@ -240,6 +336,30 @@ function createCrouchObstacle() {
   return group;
 }
 
+function createDodgeObstacle() {
+  const group = new THREE.Group();
+  const width = 1.8;
+  const height = 4.4;
+  const depth = 5.8;
+
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), materials.dodgeObstacle);
+  wall.position.y = height / 2;
+  wall.castShadow = true;
+  wall.receiveShadow = true;
+  group.add(wall);
+
+  for (const z of [-2.25, 0, 2.25]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(width + 0.12, 0.18, 0.36), materials.laneLine);
+    band.position.set(0, height - 0.42, z);
+    band.castShadow = true;
+    group.add(band);
+  }
+
+  group.userData.kind = 'dodge';
+  group.userData.collider = { width, height, depth, y: height / 2 };
+  return group;
+}
+
 function createSparkField() {
   const sparks = [];
   for (let i = 0; i < 48; i += 1) {
@@ -269,7 +389,7 @@ function getRandomControlDelay() {
 
 function getKeyLabel(code) {
   if (code === 'Space') {
-    return 'Space';
+    return t('space');
   }
   if (code.startsWith('Key')) {
     return code.slice(3);
@@ -297,18 +417,50 @@ const state = {
   bindings: { ...INITIAL_BINDINGS },
   usedLetters: getInitialUsedLetters(),
   staleKeys: new Set(),
+  swappableActions: [...RUNNER_ACTIONS],
   controlTimer: 0,
   feedbackTimer: 0,
   flashTimer: 0,
+  feedbackContent: null,
+  overlayContent: null,
 };
 
 const activeObstacles = [];
 const obstaclePool = {
   jump: [],
   crouch: [],
+  dodge: [],
 };
 
 bestEl.textContent = String(state.best);
+
+function applyLanguage() {
+  document.documentElement.lang = currentLanguage === 'zh' ? 'zh-CN' : 'en';
+  canvas.setAttribute('aria-label', t('canvasLabel'));
+  languageSelect.value = currentLanguage;
+  languageSelect.setAttribute('aria-label', t('language'));
+  controlGridEl.setAttribute('aria-label', t('currentControls'));
+  scoreLabelEl.textContent = t('score');
+  bestLabelEl.textContent = t('best');
+  speedLabelEl.textContent = t('speed');
+  languageLabelEl.textContent = t('language');
+
+  ACTIONS.forEach((action) => {
+    actionLabelEls[action].textContent = t(action);
+  });
+
+  if (state.feedbackContent && !feedbackEl.hidden) {
+    feedbackEl.textContent = getFeedbackText(state.feedbackContent);
+  }
+
+  if (state.overlayContent && !overlay.hidden) {
+    overlayTitle.textContent = t(state.overlayContent.titleKey);
+    overlayText.textContent = t(state.overlayContent.textKey);
+    startButton.textContent = t(state.overlayContent.buttonKey);
+  }
+
+  updateControlsUI();
+}
 
 function getUnusedLetterCodes() {
   return LETTER_CODES.filter((code) => !state.usedLetters.has(code));
@@ -342,25 +494,28 @@ function updateControlsUI() {
     keyEls[action].textContent = getKeyLabel(state.bindings[action]);
   });
 
-  lettersProgressEl.textContent = `Letters ${state.usedLetters.size} / ${LETTER_CODES.length}`;
+  lettersProgressEl.textContent = t('lettersProgress', {
+    used: state.usedLetters.size,
+    total: LETTER_CODES.length,
+  });
 
   if (!state.started && !state.gameOver && !state.cleared) {
-    controlCountdownEl.textContent = 'Start to begin';
+    controlCountdownEl.textContent = t('startCountdown');
     return;
   }
 
   if (state.paused) {
-    controlCountdownEl.textContent = 'Paused';
+    controlCountdownEl.textContent = t('paused');
     return;
   }
 
   if (state.gameOver) {
-    controlCountdownEl.textContent = 'Game over';
+    controlCountdownEl.textContent = t('gameOverStatus');
     return;
   }
 
   if (state.cleared) {
-    controlCountdownEl.textContent = 'Alphabet cleared';
+    controlCountdownEl.textContent = t('alphabetCleared');
     return;
   }
 
@@ -368,15 +523,37 @@ function updateControlsUI() {
   const seconds = Math.max(0, Math.ceil(state.controlTimer));
 
   if (remainingLetters.length === 1) {
-    controlCountdownEl.textContent = `Final Boss: Space -> ${getKeyLabel(remainingLetters[0])} in ${seconds}s`;
+    controlCountdownEl.textContent = t('finalBoss', {
+      key: getKeyLabel(remainingLetters[0]),
+      seconds,
+    });
     return;
   }
 
-  controlCountdownEl.textContent = `Next key swap in ${seconds}s`;
+  controlCountdownEl.textContent = t('nextSwap', { seconds });
 }
 
-function showFeedback(message, kind = 'notice') {
-  feedbackEl.textContent = message;
+function getFeedbackText(content) {
+  if (content.key === 'controlChanged') {
+    return t(content.key, {
+      action: t(content.params.actionKey),
+      key: getKeyLabel(content.params.keyCode),
+    });
+  }
+
+  if (content.key === 'wrongKey') {
+    return t(content.key, {
+      key: getKeyLabel(content.params.keyCode),
+      points: content.params.points,
+    });
+  }
+
+  return t(content.key, content.params);
+}
+
+function showFeedback(key, params = {}, kind = 'notice') {
+  state.feedbackContent = { key, params };
+  feedbackEl.textContent = getFeedbackText(state.feedbackContent);
   feedbackEl.dataset.kind = kind;
   feedbackEl.hidden = false;
   state.feedbackTimer = 1.25;
@@ -392,6 +569,7 @@ function updateFeedback(delta) {
     state.feedbackTimer -= delta;
     if (state.feedbackTimer <= 0) {
       feedbackEl.hidden = true;
+      state.feedbackContent = null;
     }
   }
 
@@ -407,10 +585,12 @@ function resetControlSystem() {
   state.bindings = { ...INITIAL_BINDINGS };
   state.usedLetters = getInitialUsedLetters();
   state.staleKeys = new Set();
+  state.swappableActions = [...RUNNER_ACTIONS];
   state.controlTimer = getRandomControlDelay();
   state.penalty = 0;
   state.feedbackTimer = 0;
   state.flashTimer = 0;
+  state.feedbackContent = null;
   feedbackEl.hidden = true;
   app.classList.remove('wrong-key-flash');
   updateControlsUI();
@@ -432,7 +612,10 @@ function replaceControl(action, nextCode) {
     state.crouching = false;
   }
 
-  showFeedback(`${ACTION_LABELS[action]} -> ${getKeyLabel(nextCode)}`);
+  showFeedback('controlChanged', {
+    actionKey: action,
+    keyCode: nextCode,
+  });
   updateControlsUI();
 }
 
@@ -443,7 +626,7 @@ function setClear() {
   updateScoreUI();
   updateBestScore();
   updateControlsUI();
-  showOverlay('Clear!', 'You survived the full alphabet. The Space boss has fallen.', 'Play Again');
+  showOverlay('clearTitle', 'clearText', 'playAgainButton');
 }
 
 function performControlChange() {
@@ -461,7 +644,12 @@ function performControlChange() {
     return;
   }
 
-  const action = RUNNER_ACTIONS[Math.floor(Math.random() * RUNNER_ACTIONS.length)];
+  if (state.swappableActions.length === 0) {
+    state.swappableActions = [...RUNNER_ACTIONS];
+  }
+
+  const actionIndex = Math.floor(Math.random() * state.swappableActions.length);
+  const [action] = state.swappableActions.splice(actionIndex, 1);
   const nextCode = remainingLetters[Math.floor(Math.random() * remainingLetters.length)];
   replaceControl(action, nextCode);
   state.controlTimer = getRandomControlDelay();
@@ -485,12 +673,20 @@ function applyWrongKeyPenalty(code) {
 
   state.penalty += WRONG_KEY_PENALTY;
   updateScoreUI();
-  showFeedback(`Wrong key ${getKeyLabel(code)} -${WRONG_KEY_PENALTY}`, 'wrong');
+  showFeedback('wrongKey', {
+    keyCode: code,
+    points: WRONG_KEY_PENALTY,
+  }, 'wrong');
 }
 
 function getObstacle(kind) {
   const pool = obstaclePool[kind];
-  const obstacle = pool.pop() ?? (kind === 'jump' ? createJumpObstacle() : createCrouchObstacle());
+  const factories = {
+    jump: createJumpObstacle,
+    crouch: createCrouchObstacle,
+    dodge: createDodgeObstacle,
+  };
+  const obstacle = pool.pop() ?? factories[kind]();
   obstacle.visible = true;
   scene.add(obstacle);
   return obstacle;
@@ -502,11 +698,12 @@ function releaseObstacle(obstacle) {
   obstaclePool[obstacle.userData.kind].push(obstacle);
 }
 
-function showOverlay(title, text, buttonText) {
+function showOverlay(titleKey, textKey, buttonKey) {
+  state.overlayContent = { titleKey, textKey, buttonKey };
   overlay.hidden = false;
-  overlayTitle.textContent = title;
-  overlayText.textContent = text;
-  startButton.textContent = buttonText;
+  overlayTitle.textContent = t(titleKey);
+  overlayText.textContent = t(textKey);
+  startButton.textContent = t(buttonKey);
 }
 
 function hideOverlay() {
@@ -583,7 +780,7 @@ function togglePause() {
 
   state.paused = !state.paused;
   if (state.paused) {
-    showOverlay('Paused', 'Press P, current jump key, or click to continue.', 'Resume');
+    showOverlay('pausedTitle', 'pausedText', 'resumeButton');
   } else {
     hideOverlay();
   }
@@ -591,7 +788,8 @@ function togglePause() {
 }
 
 function spawnObstacle() {
-  const kind = Math.random() < 0.58 ? 'jump' : 'crouch';
+  const roll = Math.random();
+  const kind = roll < 0.45 ? 'jump' : roll < 0.82 ? 'crouch' : 'dodge';
   const obstacle = getObstacle(kind);
   const lane = Math.floor(Math.random() * LANES.length);
   obstacle.position.set(LANES[lane], 0, -64 - Math.random() * 9);
@@ -607,7 +805,7 @@ function setGameOver() {
   updateScoreUI();
   updateBestScore();
   updateControlsUI();
-  showOverlay('Game Over', 'Press R, Space, or click to restart.', 'Restart');
+  showOverlay('gameOverTitle', 'gameOverText', 'restartButton');
 }
 
 function getPlayerCollider() {
@@ -777,6 +975,17 @@ function handleControlAction(action) {
 
 startButton.addEventListener('click', activateOverlayAction);
 
+languageSelect.addEventListener('change', (event) => {
+  const nextLanguage = event.target.value;
+  if (!SUPPORTED_LANGUAGES.includes(nextLanguage)) {
+    return;
+  }
+
+  currentLanguage = nextLanguage;
+  localStorage.setItem('threejsTestLanguage', currentLanguage);
+  applyLanguage();
+});
+
 window.addEventListener('keydown', (event) => {
   if (event.repeat) {
     return;
@@ -836,6 +1045,6 @@ window.addEventListener('blur', () => {
 window.addEventListener('resize', resize);
 
 resize();
-updateControlsUI();
-showOverlay('3D Runner Prototype', 'Follow the live controls. Old keys cost 50 points.', 'Start');
+showOverlay('appTitle', 'startText', 'startButton');
+applyLanguage();
 animate();

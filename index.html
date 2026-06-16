@@ -10,24 +10,33 @@
       <canvas id="game-canvas" aria-label="Three.js runner game"></canvas>
       <div class="hud">
         <div>
-          <p class="label">Score</p>
+          <p id="score-label" class="label">Score</p>
           <p id="score" class="value">0</p>
         </div>
         <div>
-          <p class="label">Best</p>
+          <p id="best-label" class="label">Best</p>
           <p id="best" class="value">0</p>
         </div>
         <div>
-          <p class="label">Speed</p>
+          <p id="speed-label" class="label">Speed</p>
           <p id="speed" class="value">13</p>
         </div>
       </div>
+      <div class="settings-panel">
+        <label>
+          <span id="language-label">Language</span>
+          <select id="language-select" aria-label="Language">
+            <option value="en">English</option>
+            <option value="zh">中文</option>
+          </select>
+        </label>
+      </div>
       <div class="controls">
         <div class="control-grid" aria-label="Current controls">
-          <span><small>Left</small><strong id="key-left">A</strong></span>
-          <span><small>Right</small><strong id="key-right">D</strong></span>
-          <span><small>Jump</small><strong id="key-jump">Space</strong></span>
-          <span><small>Crouch</small><strong id="key-crouch">S</strong></span>
+          <span><small id="label-left">Left</small><strong id="key-left">A</strong></span>
+          <span><small id="label-right">Right</small><strong id="key-right">D</strong></span>
+          <span><small id="label-jump">Jump</small><strong id="key-jump">Space</strong></span>
+          <span><small id="label-crouch">Crouch</small><strong id="key-crouch">S</strong></span>
         </div>
         <div id="letters-progress" class="letters-progress">Letters 3 / 26</div>
         <div id="control-countdown" class="control-countdown">Start to begin</div>

@@ -58,6 +58,41 @@ button:focus-visible {
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
 }
 
+.settings-panel {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 2;
+}
+
+.settings-panel label {
+  display: grid;
+  gap: 6px;
+  color: rgba(244, 239, 225, 0.72);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.6);
+}
+
+.settings-panel select {
+  min-width: 116px;
+  height: 34px;
+  border: 1px solid rgba(240, 207, 98, 0.34);
+  color: #f4efe1;
+  background: rgba(5, 5, 5, 0.72);
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 800;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(8px);
+}
+
+.settings-panel select:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+}
+
 .controls {
   position: fixed;
   right: 18px;
@@ -204,6 +239,16 @@ button:focus-visible {
     top: 12px;
     left: 12px;
     gap: 14px;
+  }
+
+  .settings-panel {
+    left: 12px;
+    top: 74px;
+    bottom: auto;
+  }
+
+  .settings-panel select {
+    min-width: 104px;
   }
 
   .controls {
