@@ -2,7 +2,7 @@
 
 A modern Three.js game project powered by Vite.
 
-This prototype is a three-lane 3D runner. Dodge low blocks by jumping, slide under overhead gates by crouching, and survive as the speed ramps up.
+This prototype is a two-lane 3D runner. Dodge low blocks by jumping, slide under overhead gates by crouching, switch lanes around long blockers, and survive as the speed ramps up.
 
 It also includes a live key-shuffle challenge. Controls change throughout each run, old keys become penalties, and the final letter replaces `Space` as the last boss.
 
@@ -39,9 +39,16 @@ Open the local URL printed by Vite.
 
 ## Obstacles
 
-- Low blocks must be jumped.
-- Overhead gates must be crouched under.
-- Long purple lane blockers must be dodged by moving left or right.
+- Low blocks must be jumped and award score when cleared in your lane.
+- Overhead gates must be crouched under and award score when cleared in your lane.
+- Long purple lane blockers must be dodged by moving left or right and do not award score.
+
+## Scoring
+
+- Collect road coins for score.
+- Clear jump and crouch obstacles in your current lane for score.
+- Distance alone does not increase score.
+- Dodging an obstacle by staying in another lane does not increase score.
 
 ## Language
 

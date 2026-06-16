@@ -155,6 +155,26 @@ button:focus-visible {
   text-transform: uppercase;
 }
 
+.letters-progress {
+  display: grid;
+  gap: 7px;
+}
+
+.letters-progress-track {
+  height: 7px;
+  overflow: hidden;
+  background: rgba(244, 239, 225, 0.16);
+}
+
+.letters-progress-fill {
+  width: 100%;
+  height: 100%;
+  background: #f0cf62;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 180ms ease-out;
+}
+
 .control-countdown {
   color: #ffffff;
 }

@@ -24,7 +24,8 @@ const keyEls = {
   jump: document.querySelector('#key-jump'),
   crouch: document.querySelector('#key-crouch'),
 };
-const lettersProgressEl = document.querySelector('#letters-progress');
+const lettersProgressLabelEl = document.querySelector('#letters-progress-label');
+const lettersProgressFillEl = document.querySelector('#letters-progress-fill');
 const controlCountdownEl = document.querySelector('#control-countdown');
 const feedbackEl = document.querySelector('#feedback');
 const overlay = document.querySelector('#overlay');
@@ -44,6 +45,10 @@ const LETTER_CODES = Array.from({ length: 26 }, (_, index) => `Key${String.fromC
 const CONTROL_CHANGE_MIN_SECONDS = 20;
 const CONTROL_CHANGE_MAX_SECONDS = 30;
 const WRONG_KEY_PENALTY = 50;
+const OBSTACLE_SCORE = 100;
+const COIN_SCORE = 25;
+const COIN_SPAWN_MIN_SECONDS = 1.1;
+const COIN_SPAWN_MAX_SECONDS = 2.1;
 const DEFAULT_LANGUAGE = 'en';
 const SUPPORTED_LANGUAGES = ['en', 'zh'];
 const I18N = {
@@ -69,6 +74,8 @@ const I18N = {
     finalBoss: 'Final Boss: Space -> {key} in {seconds}s',
     controlChanged: '{action} -> {key}',
     wrongKey: 'Wrong key {key} -{points}',
+    coinCollected: 'Coin +{points}',
+    obstacleCleared: 'Obstacle +{points}',
     startText: 'Follow the live controls. Old keys cost 50 points.',
     startButton: 'Start',
     pausedTitle: 'Paused',
@@ -103,6 +110,8 @@ const I18N = {
     finalBoss: '最终 Boss：空格 -> {key}，{seconds} 秒后',
     controlChanged: '{action} -> {key}',
     wrongKey: '旧键 {key} -{points}',
+    coinCollected: '金币 +{points}',
+    obstacleCleared: '越过障碍 +{points}',
     startText: '跟随实时按键操作。按到旧键会扣 50 分。',
     startButton: '开始',
     pausedTitle: '暂停',
@@ -128,7 +137,8 @@ function t(key, params = {}) {
   );
 }
 
-const LANES = [-3.2, 0, 3.2];
+const LANES = [-2.35, 2.35];
+const START_LANE = 0;
 const PLAYER_Z = 5.2;
 const GROUND_Y = 0;
 const PLAYER_STANDING_HEIGHT = 2.45;
@@ -180,6 +190,13 @@ const materials = {
     emissive: 0x24114f,
     emissiveIntensity: 0.18,
   }),
+  coin: new THREE.MeshStandardMaterial({
+    color: 0xffd54d,
+    roughness: 0.35,
+    metalness: 0.55,
+    emissive: 0x9b6900,
+    emissiveIntensity: 0.45,
+  }),
   lane: new THREE.MeshStandardMaterial({
     color: 0x342f22,
     roughness: 0.92,
@@ -219,22 +236,20 @@ function createLights() {
 function createTrack() {
   const group = new THREE.Group();
 
-  const road = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.36, 180), materials.lane);
+  const road = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.36, 180), materials.lane);
   road.position.set(0, -0.22, -48);
   road.receiveShadow = true;
   group.add(road);
 
-  for (const x of [-1.6, 1.6]) {
-    for (let i = 0; i < 26; i += 1) {
-      const marker = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 2.3), materials.laneLine);
-      marker.position.set(x, 0.04, 8 - i * 6);
-      marker.castShadow = false;
-      group.add(marker);
-    }
+  for (let i = 0; i < 26; i += 1) {
+    const marker = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 2.35), materials.laneLine);
+    marker.position.set(0, 0.04, 8 - i * 6);
+    marker.castShadow = false;
+    group.add(marker);
   }
 
   const edgeGeometry = new THREE.BoxGeometry(0.18, 0.18, 180);
-  for (const x of [-6.25, 6.25]) {
+  for (const x of [-4.7, 4.7]) {
     const edge = new THREE.Mesh(edgeGeometry, materials.laneLine);
     edge.position.set(x, 0.02, -48);
     group.add(edge);
@@ -360,6 +375,14 @@ function createDodgeObstacle() {
   return group;
 }
 
+function createCoin() {
+  const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 28), materials.coin);
+  coin.rotation.x = Math.PI / 2;
+  coin.castShadow = true;
+  coin.userData.collider = { width: 0.9, height: 1.1, depth: 0.9, y: 0.95 };
+  return coin;
+}
+
 function createSparkField() {
   const sparks = [];
   for (let i = 0; i < 48; i += 1) {
@@ -402,18 +425,20 @@ const state = {
   paused: false,
   gameOver: false,
   cleared: false,
-  targetLane: 1,
-  currentLane: 1,
-  targetX: LANES[1],
+  targetLane: START_LANE,
+  currentLane: START_LANE,
+  targetX: LANES[START_LANE],
   jumpVelocity: 0,
   grounded: true,
   crouching: false,
   speed: 13,
   distance: 0,
+  earnedScore: 0,
   score: 0,
   penalty: 0,
   best: Number(localStorage.getItem('threejsTestBest') ?? 0),
   spawnTimer: 0,
+  coinSpawnTimer: 0,
   bindings: { ...INITIAL_BINDINGS },
   usedLetters: getInitialUsedLetters(),
   staleKeys: new Set(),
@@ -426,17 +451,21 @@ const state = {
 };
 
 const activeObstacles = [];
+const activeCoins = [];
 const obstaclePool = {
   jump: [],
   crouch: [],
   dodge: [],
 };
+const coinPool = [];
 
 bestEl.textContent = String(state.best);
 
 function applyLanguage() {
   document.documentElement.lang = currentLanguage === 'zh' ? 'zh-CN' : 'en';
   canvas.setAttribute('aria-label', t('canvasLabel'));
+  languageSelect.querySelector('option[value="en"]').textContent = 'English';
+  languageSelect.querySelector('option[value="zh"]').textContent = '\u4e2d\u6587';
   languageSelect.value = currentLanguage;
   languageSelect.setAttribute('aria-label', t('language'));
   controlGridEl.setAttribute('aria-label', t('currentControls'));
@@ -467,7 +496,7 @@ function getUnusedLetterCodes() {
 }
 
 function getScore() {
-  return Math.max(0, Math.floor(state.distance * 4.2) - state.penalty);
+  return Math.max(0, state.earnedScore - state.penalty);
 }
 
 function updateScoreUI() {
@@ -479,6 +508,15 @@ function updateBestScore() {
   state.best = Math.max(state.best, state.score);
   localStorage.setItem('threejsTestBest', String(state.best));
   bestEl.textContent = String(state.best);
+}
+
+function addScore(points, feedbackKey) {
+  state.earnedScore += points;
+  updateScoreUI();
+
+  if (feedbackKey) {
+    showFeedback(feedbackKey, { points });
+  }
 }
 
 function isGameplayActive() {
@@ -494,10 +532,12 @@ function updateControlsUI() {
     keyEls[action].textContent = getKeyLabel(state.bindings[action]);
   });
 
-  lettersProgressEl.textContent = t('lettersProgress', {
+  lettersProgressLabelEl.textContent = t('lettersProgress', {
     used: state.usedLetters.size,
     total: LETTER_CODES.length,
   });
+  const progressRatio = THREE.MathUtils.clamp(state.usedLetters.size / LETTER_CODES.length, 0, 1);
+  lettersProgressFillEl.style.transform = `scaleX(${progressRatio})`;
 
   if (!state.started && !state.gameOver && !state.cleared) {
     controlCountdownEl.textContent = t('startCountdown');
@@ -692,10 +732,23 @@ function getObstacle(kind) {
   return obstacle;
 }
 
+function getCoin() {
+  const coin = coinPool.pop() ?? createCoin();
+  coin.visible = true;
+  scene.add(coin);
+  return coin;
+}
+
 function releaseObstacle(obstacle) {
   obstacle.visible = false;
   scene.remove(obstacle);
   obstaclePool[obstacle.userData.kind].push(obstacle);
+}
+
+function releaseCoin(coin) {
+  coin.visible = false;
+  scene.remove(coin);
+  coinPool.push(coin);
 }
 
 function showOverlay(titleKey, textKey, buttonKey) {
@@ -714,23 +767,28 @@ function resetGame() {
   while (activeObstacles.length > 0) {
     releaseObstacle(activeObstacles.pop());
   }
+  while (activeCoins.length > 0) {
+    releaseCoin(activeCoins.pop());
+  }
 
   state.started = true;
   state.paused = false;
   state.gameOver = false;
   state.cleared = false;
-  state.targetLane = 1;
-  state.currentLane = 1;
-  state.targetX = LANES[1];
+  state.targetLane = START_LANE;
+  state.currentLane = START_LANE;
+  state.targetX = LANES[START_LANE];
   state.jumpVelocity = 0;
   state.grounded = true;
   state.crouching = false;
   state.speed = 13;
   state.distance = 0;
+  state.earnedScore = 0;
   state.score = 0;
   state.penalty = 0;
   state.spawnTimer = 0.8;
-  runner.position.set(LANES[1], GROUND_Y, PLAYER_Z);
+  state.coinSpawnTimer = 0.6;
+  runner.position.set(LANES[START_LANE], GROUND_Y, PLAYER_Z);
   runner.userData.body.scale.y = 1;
   runner.userData.body.position.y = 0;
   resetControlSystem();
@@ -745,6 +803,7 @@ function moveLane(direction) {
   }
 
   state.targetLane = THREE.MathUtils.clamp(state.targetLane + direction, 0, LANES.length - 1);
+  state.currentLane = state.targetLane;
   state.targetX = LANES[state.targetLane];
 }
 
@@ -795,7 +854,17 @@ function spawnObstacle() {
   obstacle.position.set(LANES[lane], 0, -64 - Math.random() * 9);
   obstacle.rotation.y = (Math.random() - 0.5) * 0.12;
   obstacle.userData.lane = lane;
+  obstacle.userData.scored = false;
   activeObstacles.push(obstacle);
+}
+
+function spawnCoin() {
+  const coin = getCoin();
+  const lane = Math.floor(Math.random() * LANES.length);
+  coin.position.set(LANES[lane], 0.9, -56 - Math.random() * 20);
+  coin.rotation.y = Math.random() * Math.PI;
+  coin.userData.lane = lane;
+  activeCoins.push(coin);
 }
 
 function setGameOver() {
@@ -820,22 +889,35 @@ function getPlayerCollider() {
   };
 }
 
-function collidesWithPlayer(obstacle) {
+function collidesWithPlayerObject(object) {
   const player = getPlayerCollider();
-  const collider = obstacle.userData.collider;
-  const obstacleBox = {
-    x: obstacle.position.x,
+  const collider = object.userData.collider;
+  const objectBox = {
+    x: object.position.x,
     y: collider.y,
-    z: obstacle.position.z,
+    z: object.position.z,
     width: collider.width,
     height: collider.height,
     depth: collider.depth,
   };
 
-  const overlapX = Math.abs(player.x - obstacleBox.x) < (player.width + obstacleBox.width) / 2;
-  const overlapY = Math.abs(player.y - obstacleBox.y) < (player.height + obstacleBox.height) / 2;
-  const overlapZ = Math.abs(player.z - obstacleBox.z) < (player.depth + obstacleBox.depth) / 2;
+  const overlapX = Math.abs(player.x - objectBox.x) < (player.width + objectBox.width) / 2;
+  const overlapY = Math.abs(player.y - objectBox.y) < (player.height + objectBox.height) / 2;
+  const overlapZ = Math.abs(player.z - objectBox.z) < (player.depth + objectBox.depth) / 2;
   return overlapX && overlapY && overlapZ;
+}
+
+function collidesWithPlayer(obstacle) {
+  return collidesWithPlayerObject(obstacle);
+}
+
+function hasPassedPlayer(object) {
+  const collider = object.userData.collider;
+  return object.position.z > PLAYER_Z + (collider.depth + PLAYER_DEPTH) / 2;
+}
+
+function isInPlayerLane(object) {
+  return Math.abs(runner.position.x - object.position.x) < 1.15;
 }
 
 function updatePlayer(delta, elapsed) {
@@ -873,7 +955,6 @@ function updateWorld(delta) {
 
   state.distance += state.speed * delta;
   state.speed = Math.min(34, 13 + state.distance * 0.028);
-  updateScoreUI();
   speedEl.textContent = state.speed.toFixed(0);
 
   state.spawnTimer -= delta;
@@ -881,6 +962,12 @@ function updateWorld(delta) {
     spawnObstacle();
     const difficultyDelay = Math.max(0.44, 1.28 - state.speed * 0.022);
     state.spawnTimer = difficultyDelay + Math.random() * 0.42;
+  }
+
+  state.coinSpawnTimer -= delta;
+  if (state.coinSpawnTimer <= 0) {
+    spawnCoin();
+    state.coinSpawnTimer = THREE.MathUtils.randFloat(COIN_SPAWN_MIN_SECONDS, COIN_SPAWN_MAX_SECONDS);
   }
 
   for (let i = activeObstacles.length - 1; i >= 0; i -= 1) {
@@ -892,9 +979,34 @@ function updateWorld(delta) {
       return;
     }
 
+    if (!obstacle.userData.scored && hasPassedPlayer(obstacle)) {
+      obstacle.userData.scored = true;
+      if (obstacle.userData.kind !== 'dodge' && isInPlayerLane(obstacle)) {
+        addScore(OBSTACLE_SCORE, 'obstacleCleared');
+      }
+    }
+
     if (obstacle.position.z > 13) {
       activeObstacles.splice(i, 1);
       releaseObstacle(obstacle);
+    }
+  }
+
+  for (let i = activeCoins.length - 1; i >= 0; i -= 1) {
+    const coin = activeCoins[i];
+    coin.position.z += state.speed * delta;
+    coin.rotation.z += delta * 7.5;
+
+    if (collidesWithPlayerObject(coin)) {
+      activeCoins.splice(i, 1);
+      releaseCoin(coin);
+      addScore(COIN_SCORE, 'coinCollected');
+      continue;
+    }
+
+    if (coin.position.z > 13) {
+      activeCoins.splice(i, 1);
+      releaseCoin(coin);
     }
   }
 
