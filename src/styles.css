@@ -62,23 +62,95 @@ button:focus-visible {
   position: fixed;
   right: 18px;
   top: 18px;
-  display: flex;
+  display: grid;
   gap: 8px;
+  width: min(320px, calc(100vw - 36px));
   pointer-events: none;
+  text-align: right;
 }
 
-.controls span {
-  min-width: 74px;
-  padding: 8px 10px;
+.control-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(58px, 1fr));
+  gap: 8px;
+}
+
+.control-grid span,
+.letters-progress,
+.control-countdown {
   border: 1px solid rgba(240, 207, 98, 0.34);
   color: rgba(244, 239, 225, 0.88);
   background: rgba(5, 5, 5, 0.44);
-  font-size: 12px;
-  font-weight: 800;
-  text-align: center;
-  text-transform: uppercase;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(8px);
+}
+
+.control-grid span {
+  min-height: 54px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  padding: 7px 6px;
+  text-align: center;
+}
+
+.control-grid small {
+  color: rgba(244, 239, 225, 0.62);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.control-grid strong {
+  color: #f0cf62;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 900;
+}
+
+.letters-progress,
+.control-countdown {
+  min-height: 32px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.control-countdown {
+  color: #ffffff;
+}
+
+.feedback {
+  position: fixed;
+  left: 50%;
+  top: 26%;
+  transform: translateX(-50%);
+  padding: 10px 18px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  background: rgba(5, 5, 5, 0.68);
+  font-size: 18px;
+  font-weight: 900;
+  text-align: center;
+  text-transform: uppercase;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.34);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+
+.feedback[data-kind="wrong"] {
+  border-color: rgba(255, 100, 100, 0.66);
+  color: #ffd8d8;
+  background: rgba(84, 12, 12, 0.74);
+}
+
+.wrong-key-flash #game-canvas {
+  filter: sepia(0.65) saturate(2.2) hue-rotate(310deg) brightness(1.18);
 }
 
 .label {
@@ -138,14 +210,34 @@ button:focus-visible {
     right: 12px;
     top: auto;
     bottom: 12px;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    max-width: 180px;
+    width: min(300px, calc(100vw - 24px));
   }
 
-  .controls span {
-    min-width: 80px;
+  .control-grid {
+    grid-template-columns: repeat(4, minmax(54px, 1fr));
+    gap: 6px;
+  }
+
+  .control-grid span {
+    min-height: 48px;
+    padding: 6px 4px;
+  }
+
+  .control-grid strong {
+    font-size: 16px;
+  }
+
+  .letters-progress,
+  .control-countdown {
+    min-height: 30px;
     padding: 7px 8px;
+    font-size: 11px;
+  }
+
+  .feedback {
+    top: 28%;
+    width: min(320px, calc(100vw - 32px));
+    font-size: 16px;
   }
 
   .value {

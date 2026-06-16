@@ -26,9 +26,10 @@ Open the local URL printed by Vite.
 
 ## Controls
 
-- `A`: move left
-- `D`: move right
-- `Space`: jump
-- `S` or `ArrowDown`: crouch
+- Watch the live controls in the top-right HUD.
+- The opening controls are `A` left, `D` right, `Space` jump, and `S` crouch.
+- Every 20-30 seconds, one movement key changes to a new unused letter.
+- Pressing an old expired key costs 50 points.
+- Use all 26 letters to clear the run. The final key change replaces `Space`.
 - `P`: pause or resume
-- `R`: restart after game over
+- `R`: restart after game over or clear

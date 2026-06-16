@@ -23,13 +23,19 @@
         </div>
       </div>
       <div class="controls">
-        <span>A / D</span>
-        <span>Space</span>
-        <span>S / Down</span>
+        <div class="control-grid" aria-label="Current controls">
+          <span><small>Left</small><strong id="key-left">A</strong></span>
+          <span><small>Right</small><strong id="key-right">D</strong></span>
+          <span><small>Jump</small><strong id="key-jump">Space</strong></span>
+          <span><small>Crouch</small><strong id="key-crouch">S</strong></span>
+        </div>
+        <div id="letters-progress" class="letters-progress">Letters 3 / 26</div>
+        <div id="control-countdown" class="control-countdown">Start to begin</div>
       </div>
+      <div id="feedback" class="feedback" hidden></div>
       <div id="overlay" class="overlay">
         <h1 id="overlay-title">threejsTest</h1>
-        <p id="overlay-text">A / D move lanes, Space jumps, S or Down crouches.</p>
+        <p id="overlay-text">Watch the controls. Old keys cost points.</p>
         <button id="start-button" type="button">Start</button>
       </div>
     </div>
