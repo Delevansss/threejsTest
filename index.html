@@ -21,15 +21,27 @@
           <p id="speed-label" class="label">Speed</p>
           <p id="speed" class="value">13</p>
         </div>
+        <div>
+          <p id="coins-label" class="label">Coins</p>
+          <p id="coins" class="value">0</p>
+        </div>
+        <div>
+          <p id="health-label" class="label">Lives</p>
+          <p id="health" class="value">3</p>
+        </div>
       </div>
       <div class="settings-panel">
         <label>
           <span id="language-label">Language</span>
           <select id="language-select" aria-label="Language">
             <option value="en">English</option>
-            <option value="zh">中文</option>
+            <option value="zh">&#20013;&#25991;</option>
           </select>
         </label>
+      </div>
+      <div class="shop-panel">
+        <p id="shop-title" class="shop-title">Shop</p>
+        <button id="buy-health-button" type="button">Buy life - 5 coins</button>
       </div>
       <div class="controls">
         <div class="control-grid" aria-label="Current controls">
@@ -45,7 +57,9 @@
           </div>
         </div>
         <div id="control-countdown" class="control-countdown">Start to begin</div>
+        <div id="last-swap" class="last-swap">No swaps yet</div>
       </div>
+      <div id="swap-alert" class="swap-alert" hidden></div>
       <div id="feedback" class="feedback" hidden></div>
       <div id="overlay" class="overlay">
         <h1 id="overlay-title">threejsTest</h1>

@@ -6,12 +6,18 @@ const app = document.querySelector('#app');
 const scoreLabelEl = document.querySelector('#score-label');
 const bestLabelEl = document.querySelector('#best-label');
 const speedLabelEl = document.querySelector('#speed-label');
+const coinsLabelEl = document.querySelector('#coins-label');
+const healthLabelEl = document.querySelector('#health-label');
 const scoreEl = document.querySelector('#score');
 const bestEl = document.querySelector('#best');
 const speedEl = document.querySelector('#speed');
+const coinsEl = document.querySelector('#coins');
+const healthEl = document.querySelector('#health');
 const languageLabelEl = document.querySelector('#language-label');
 const languageSelect = document.querySelector('#language-select');
 const controlGridEl = document.querySelector('.control-grid');
+const shopTitleEl = document.querySelector('#shop-title');
+const buyHealthButton = document.querySelector('#buy-health-button');
 const actionLabelEls = {
   left: document.querySelector('#label-left'),
   right: document.querySelector('#label-right'),
@@ -27,6 +33,8 @@ const keyEls = {
 const lettersProgressLabelEl = document.querySelector('#letters-progress-label');
 const lettersProgressFillEl = document.querySelector('#letters-progress-fill');
 const controlCountdownEl = document.querySelector('#control-countdown');
+const lastSwapEl = document.querySelector('#last-swap');
+const swapAlertEl = document.querySelector('#swap-alert');
 const feedbackEl = document.querySelector('#feedback');
 const overlay = document.querySelector('#overlay');
 const overlayTitle = document.querySelector('#overlay-title');
@@ -49,6 +57,12 @@ const OBSTACLE_SCORE = 100;
 const COIN_SCORE = 25;
 const COIN_SPAWN_MIN_SECONDS = 1.1;
 const COIN_SPAWN_MAX_SECONDS = 2.1;
+const STARTING_HEALTH = 3;
+const MAX_HEALTH = 6;
+const HEALTH_COST = 5;
+const HIT_COOLDOWN_SECONDS = 0.9;
+const WRONG_KEY_STUN_SECONDS = 1.25;
+const SWAP_ALERT_SECONDS = 1.6;
 const DEFAULT_LANGUAGE = 'en';
 const SUPPORTED_LANGUAGES = ['en', 'zh'];
 const I18N = {
@@ -58,7 +72,13 @@ const I18N = {
     score: 'Score',
     best: 'Best',
     speed: 'Speed',
+    coins: 'Coins',
+    health: 'Lives',
     language: 'Language',
+    shop: 'Shop',
+    buyHealth: 'Buy life - {cost} coins',
+    buyHealthFull: 'Lives full',
+    buyHealthPoor: 'Need {cost} coins',
     currentControls: 'Current controls',
     left: 'Left',
     right: 'Right',
@@ -73,9 +93,14 @@ const I18N = {
     nextSwap: 'Next key swap in {seconds}s',
     finalBoss: 'Final Boss: Space -> {key} in {seconds}s',
     controlChanged: '{action} -> {key}',
+    lastSwapNone: 'No swaps yet',
+    lastSwap: 'Last swap: {action} -> {key}',
     wrongKey: 'Wrong key {key} -{points}',
     coinCollected: 'Coin +{points}',
     obstacleCleared: 'Obstacle +{points}',
+    lifeBought: 'Life +1',
+    hitTaken: 'Hit -1 life',
+    lifeEmpty: 'No lives. Restarting...',
     startText: 'Follow the live controls. Old keys cost 50 points.',
     startButton: 'Start',
     pausedTitle: 'Paused',
@@ -94,7 +119,13 @@ const I18N = {
     score: '分数',
     best: '最佳',
     speed: '速度',
+    coins: '金币',
+    health: '生命',
     language: '语言',
+    shop: '商店',
+    buyHealth: '购买生命 - {cost} 金币',
+    buyHealthFull: '生命已满',
+    buyHealthPoor: '需要 {cost} 金币',
     currentControls: '当前按键',
     left: '左移',
     right: '右移',
@@ -109,9 +140,14 @@ const I18N = {
     nextSwap: '{seconds} 秒后换键',
     finalBoss: '最终 Boss：空格 -> {key}，{seconds} 秒后',
     controlChanged: '{action} -> {key}',
+    lastSwapNone: '暂无换键',
+    lastSwap: '上次换键：{action} -> {key}',
     wrongKey: '旧键 {key} -{points}',
     coinCollected: '金币 +{points}',
     obstacleCleared: '越过障碍 +{points}',
+    lifeBought: '生命 +1',
+    hitTaken: '撞击 -1 生命',
+    lifeEmpty: '生命耗尽，重启中...',
     startText: '跟随实时按键操作。按到旧键会扣 50 分。',
     startButton: '开始',
     pausedTitle: '暂停',
@@ -196,6 +232,10 @@ const materials = {
     metalness: 0.55,
     emissive: 0x9b6900,
     emissiveIntensity: 0.45,
+  }),
+  waste: new THREE.MeshStandardMaterial({
+    color: 0x6b3f1d,
+    roughness: 0.9,
   }),
   lane: new THREE.MeshStandardMaterial({
     color: 0x342f22,
@@ -383,6 +423,27 @@ function createCoin() {
   return coin;
 }
 
+function createWastePile() {
+  const group = new THREE.Group();
+  const base = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 8), materials.waste);
+  base.scale.set(1.25, 0.5, 1);
+  base.castShadow = true;
+  group.add(base);
+
+  const middle = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), materials.waste);
+  middle.position.set(0.02, 0.2, 0);
+  middle.scale.set(1.05, 0.65, 0.9);
+  middle.castShadow = true;
+  group.add(middle);
+
+  const top = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 6), materials.waste);
+  top.position.set(-0.04, 0.38, 0.02);
+  top.castShadow = true;
+  group.add(top);
+
+  return group;
+}
+
 function createSparkField() {
   const sparks = [];
   for (let i = 0; i < 48; i += 1) {
@@ -435,10 +496,15 @@ const state = {
   distance: 0,
   earnedScore: 0,
   score: 0,
+  coins: 0,
+  health: STARTING_HEALTH,
   penalty: 0,
   best: Number(localStorage.getItem('threejsTestBest') ?? 0),
   spawnTimer: 0,
   coinSpawnTimer: 0,
+  hitCooldown: 0,
+  stunTimer: 0,
+  restartTimer: 0,
   bindings: { ...INITIAL_BINDINGS },
   usedLetters: getInitialUsedLetters(),
   staleKeys: new Set(),
@@ -446,18 +512,24 @@ const state = {
   controlTimer: 0,
   feedbackTimer: 0,
   flashTimer: 0,
+  hitFlashTimer: 0,
   feedbackContent: null,
+  swapNotice: null,
+  swapAlertTimer: 0,
+  swapNoticeInHud: false,
   overlayContent: null,
 };
 
 const activeObstacles = [];
 const activeCoins = [];
+const activeWastePiles = [];
 const obstaclePool = {
   jump: [],
   crouch: [],
   dodge: [],
 };
 const coinPool = [];
+const wastePool = [];
 
 bestEl.textContent = String(state.best);
 
@@ -472,7 +544,10 @@ function applyLanguage() {
   scoreLabelEl.textContent = t('score');
   bestLabelEl.textContent = t('best');
   speedLabelEl.textContent = t('speed');
+  coinsLabelEl.textContent = t('coins');
+  healthLabelEl.textContent = t('health');
   languageLabelEl.textContent = t('language');
+  shopTitleEl.textContent = t('shop');
 
   ACTIONS.forEach((action) => {
     actionLabelEls[action].textContent = t(action);
@@ -489,6 +564,9 @@ function applyLanguage() {
   }
 
   updateControlsUI();
+  updateVitalsUI();
+  updateShopUI();
+  updateSwapNoticeUI();
 }
 
 function getUnusedLetterCodes() {
@@ -510,6 +588,29 @@ function updateBestScore() {
   bestEl.textContent = String(state.best);
 }
 
+function updateVitalsUI() {
+  coinsEl.textContent = String(state.coins);
+  healthEl.textContent = `${state.health}/${MAX_HEALTH}`;
+}
+
+function updateShopUI() {
+  const isFull = state.health >= MAX_HEALTH;
+  const canAfford = state.coins >= HEALTH_COST;
+  buyHealthButton.disabled = isFull || !canAfford;
+
+  if (isFull) {
+    buyHealthButton.textContent = t('buyHealthFull');
+    return;
+  }
+
+  if (!canAfford) {
+    buyHealthButton.textContent = t('buyHealthPoor', { cost: HEALTH_COST });
+    return;
+  }
+
+  buyHealthButton.textContent = t('buyHealth', { cost: HEALTH_COST });
+}
+
 function addScore(points, feedbackKey) {
   state.earnedScore += points;
   updateScoreUI();
@@ -519,8 +620,31 @@ function addScore(points, feedbackKey) {
   }
 }
 
+function addCoin() {
+  state.coins += 1;
+  updateVitalsUI();
+  updateShopUI();
+  addScore(COIN_SCORE, 'coinCollected');
+}
+
+function buyHealth() {
+  if (state.health >= MAX_HEALTH || state.coins < HEALTH_COST) {
+    return;
+  }
+
+  state.coins -= HEALTH_COST;
+  state.health += 1;
+  updateVitalsUI();
+  updateShopUI();
+  showFeedback('lifeBought');
+}
+
 function isGameplayActive() {
   return state.started && !state.paused && !state.gameOver && !state.cleared;
+}
+
+function isControlLocked() {
+  return state.stunTimer > 0 || state.restartTimer > 0;
 }
 
 function getActionForKey(code) {
@@ -573,6 +697,60 @@ function updateControlsUI() {
   controlCountdownEl.textContent = t('nextSwap', { seconds });
 }
 
+function getSwapNoticeText(notice) {
+  if (!notice) {
+    return t('lastSwapNone');
+  }
+
+  return t('lastSwap', {
+    action: t(notice.actionKey),
+    key: getKeyLabel(notice.keyCode),
+  });
+}
+
+function getControlChangedText(notice) {
+  if (!notice) {
+    return '';
+  }
+
+  return t('controlChanged', {
+    action: t(notice.actionKey),
+    key: getKeyLabel(notice.keyCode),
+  });
+}
+
+function updateSwapNoticeUI() {
+  if (state.swapNotice && !state.swapNoticeInHud) {
+    swapAlertEl.textContent = getControlChangedText(state.swapNotice);
+    swapAlertEl.hidden = false;
+  } else {
+    swapAlertEl.hidden = true;
+  }
+
+  lastSwapEl.textContent = state.swapNoticeInHud
+    ? getSwapNoticeText(state.swapNotice)
+    : t('lastSwapNone');
+}
+
+function showSwapNotice(actionKey, keyCode) {
+  state.swapNotice = { actionKey, keyCode };
+  state.swapAlertTimer = SWAP_ALERT_SECONDS;
+  state.swapNoticeInHud = false;
+  updateSwapNoticeUI();
+}
+
+function updateSwapAlert(delta) {
+  if (!state.swapNotice || state.swapNoticeInHud) {
+    return;
+  }
+
+  state.swapAlertTimer -= delta;
+  if (state.swapAlertTimer <= 0) {
+    state.swapNoticeInHud = true;
+    updateSwapNoticeUI();
+  }
+}
+
 function getFeedbackText(content) {
   if (content.key === 'controlChanged') {
     return t(content.key, {
@@ -619,6 +797,32 @@ function updateFeedback(delta) {
       app.classList.remove('wrong-key-flash');
     }
   }
+
+  if (state.hitFlashTimer > 0) {
+    state.hitFlashTimer -= delta;
+    if (state.hitFlashTimer <= 0) {
+      app.classList.remove('hit-flash');
+    }
+  }
+}
+
+function updateGlobalTimers(delta) {
+  if (state.stunTimer > 0) {
+    state.stunTimer = Math.max(0, state.stunTimer - delta);
+  }
+
+  if (state.hitCooldown > 0) {
+    state.hitCooldown = Math.max(0, state.hitCooldown - delta);
+  }
+
+  updateSwapAlert(delta);
+
+  if (state.restartTimer > 0) {
+    state.restartTimer -= delta;
+    if (state.restartTimer <= 0) {
+      resetGame();
+    }
+  }
 }
 
 function resetControlSystem() {
@@ -630,10 +834,17 @@ function resetControlSystem() {
   state.penalty = 0;
   state.feedbackTimer = 0;
   state.flashTimer = 0;
+  state.hitFlashTimer = 0;
   state.feedbackContent = null;
+  state.swapNotice = null;
+  state.swapAlertTimer = 0;
+  state.swapNoticeInHud = false;
   feedbackEl.hidden = true;
+  swapAlertEl.hidden = true;
   app.classList.remove('wrong-key-flash');
+  app.classList.remove('hit-flash');
   updateControlsUI();
+  updateSwapNoticeUI();
 }
 
 function addStaleKey(code) {
@@ -652,10 +863,7 @@ function replaceControl(action, nextCode) {
     state.crouching = false;
   }
 
-  showFeedback('controlChanged', {
-    actionKey: action,
-    keyCode: nextCode,
-  });
+  showSwapNotice(action, nextCode);
   updateControlsUI();
 }
 
@@ -712,6 +920,9 @@ function applyWrongKeyPenalty(code) {
   }
 
   state.penalty += WRONG_KEY_PENALTY;
+  state.stunTimer = WRONG_KEY_STUN_SECONDS;
+  state.crouching = false;
+  spawnWastePile();
   updateScoreUI();
   showFeedback('wrongKey', {
     keyCode: code,
@@ -739,6 +950,13 @@ function getCoin() {
   return coin;
 }
 
+function getWastePile() {
+  const pile = wastePool.pop() ?? createWastePile();
+  pile.visible = true;
+  scene.add(pile);
+  return pile;
+}
+
 function releaseObstacle(obstacle) {
   obstacle.visible = false;
   scene.remove(obstacle);
@@ -749,6 +967,12 @@ function releaseCoin(coin) {
   coin.visible = false;
   scene.remove(coin);
   coinPool.push(coin);
+}
+
+function releaseWastePile(pile) {
+  pile.visible = false;
+  scene.remove(pile);
+  wastePool.push(pile);
 }
 
 function showOverlay(titleKey, textKey, buttonKey) {
@@ -770,6 +994,9 @@ function resetGame() {
   while (activeCoins.length > 0) {
     releaseCoin(activeCoins.pop());
   }
+  while (activeWastePiles.length > 0) {
+    releaseWastePile(activeWastePiles.pop());
+  }
 
   state.started = true;
   state.paused = false;
@@ -785,20 +1012,27 @@ function resetGame() {
   state.distance = 0;
   state.earnedScore = 0;
   state.score = 0;
+  state.coins = 0;
+  state.health = STARTING_HEALTH;
   state.penalty = 0;
   state.spawnTimer = 0.8;
   state.coinSpawnTimer = 0.6;
+  state.hitCooldown = 0;
+  state.stunTimer = 0;
+  state.restartTimer = 0;
   runner.position.set(LANES[START_LANE], GROUND_Y, PLAYER_Z);
   runner.userData.body.scale.y = 1;
   runner.userData.body.position.y = 0;
   resetControlSystem();
   updateScoreUI();
+  updateVitalsUI();
+  updateShopUI();
   speedEl.textContent = '13';
   hideOverlay();
 }
 
 function moveLane(direction) {
-  if (!state.started || state.gameOver || state.paused) {
+  if (!state.started || state.gameOver || state.paused || isControlLocked()) {
     return;
   }
 
@@ -810,6 +1044,10 @@ function moveLane(direction) {
 function jump() {
   if (!state.started || state.gameOver || state.cleared) {
     resetGame();
+    return;
+  }
+
+  if (isControlLocked()) {
     return;
   }
 
@@ -826,7 +1064,7 @@ function jump() {
 }
 
 function setCrouch(enabled) {
-  if (!state.started || state.gameOver || state.paused) {
+  if (!state.started || state.gameOver || state.paused || isControlLocked()) {
     return;
   }
   state.crouching = enabled && state.grounded;
@@ -867,6 +1105,15 @@ function spawnCoin() {
   activeCoins.push(coin);
 }
 
+function spawnWastePile() {
+  const pile = getWastePile();
+  pile.position.set(runner.position.x - 0.42, 0.08, PLAYER_Z + 0.72);
+  pile.rotation.y = Math.random() * Math.PI;
+  pile.scale.setScalar(0.2);
+  pile.userData.life = 2.1;
+  activeWastePiles.push(pile);
+}
+
 function setGameOver() {
   state.started = false;
   state.gameOver = true;
@@ -875,6 +1122,33 @@ function setGameOver() {
   updateBestScore();
   updateControlsUI();
   showOverlay('gameOverTitle', 'gameOverText', 'restartButton');
+}
+
+function scheduleRestart() {
+  state.started = false;
+  state.crouching = false;
+  state.restartTimer = 1.0;
+  showFeedback('lifeEmpty', {}, 'wrong');
+}
+
+function handleObstacleHit() {
+  if (state.hitCooldown > 0 || state.restartTimer > 0) {
+    return;
+  }
+
+  state.health = Math.max(0, state.health - 1);
+  state.hitCooldown = HIT_COOLDOWN_SECONDS;
+  state.hitFlashTimer = 0.28;
+  app.classList.add('hit-flash');
+  updateVitalsUI();
+  updateShopUI();
+
+  if (state.health <= 0) {
+    scheduleRestart();
+    return;
+  }
+
+  showFeedback('hitTaken', {}, 'wrong');
 }
 
 function getPlayerCollider() {
@@ -921,7 +1195,11 @@ function isInPlayerLane(object) {
 }
 
 function updatePlayer(delta, elapsed) {
-  runner.position.x = THREE.MathUtils.damp(runner.position.x, state.targetX, 15, delta);
+  const stunned = state.stunTimer > 0;
+
+  if (!stunned) {
+    runner.position.x = THREE.MathUtils.damp(runner.position.x, state.targetX, 15, delta);
+  }
 
   state.jumpVelocity -= 28 * delta;
   runner.position.y += state.jumpVelocity * delta;
@@ -935,16 +1213,17 @@ function updatePlayer(delta, elapsed) {
     state.crouching = false;
   }
 
-  const targetScaleY = state.crouching ? 0.52 : 1;
-  const targetBodyY = state.crouching ? -0.55 : 0;
+  const targetScaleY = stunned ? 0.48 : state.crouching ? 0.52 : 1;
+  const targetBodyY = stunned ? -0.58 : state.crouching ? -0.55 : 0;
   runner.userData.body.scale.y = THREE.MathUtils.damp(runner.userData.body.scale.y, targetScaleY, 18, delta);
   runner.userData.body.position.y = THREE.MathUtils.damp(runner.userData.body.position.y, targetBodyY, 18, delta);
 
-  const gaitStrength = state.grounded ? (state.crouching ? 0.15 : 0.72) : 0.18;
+  const gaitStrength = stunned ? 0 : state.grounded ? (state.crouching ? 0.15 : 0.72) : 0.18;
   const gait = Math.sin(elapsed * 17) * gaitStrength;
   runner.userData.frontLeg.rotation.x = gait;
   runner.userData.backLeg.rotation.x = -gait;
-  runner.rotation.z = THREE.MathUtils.damp(runner.rotation.z, (state.targetX - runner.position.x) * -0.08, 10, delta);
+  runner.rotation.x = THREE.MathUtils.damp(runner.rotation.x, stunned ? -0.18 : 0, 10, delta);
+  runner.rotation.z = THREE.MathUtils.damp(runner.rotation.z, stunned ? 0.08 : (state.targetX - runner.position.x) * -0.08, 10, delta);
 }
 
 function updateWorld(delta) {
@@ -975,8 +1254,13 @@ function updateWorld(delta) {
     obstacle.position.z += state.speed * delta;
 
     if (collidesWithPlayer(obstacle)) {
-      setGameOver();
-      return;
+      activeObstacles.splice(i, 1);
+      releaseObstacle(obstacle);
+      handleObstacleHit();
+      if (state.restartTimer > 0) {
+        return;
+      }
+      continue;
     }
 
     if (!obstacle.userData.scored && hasPassedPlayer(obstacle)) {
@@ -1000,13 +1284,25 @@ function updateWorld(delta) {
     if (collidesWithPlayerObject(coin)) {
       activeCoins.splice(i, 1);
       releaseCoin(coin);
-      addScore(COIN_SCORE, 'coinCollected');
+      addCoin();
       continue;
     }
 
     if (coin.position.z > 13) {
       activeCoins.splice(i, 1);
       releaseCoin(coin);
+    }
+  }
+
+  for (let i = activeWastePiles.length - 1; i >= 0; i -= 1) {
+    const pile = activeWastePiles[i];
+    pile.userData.life -= delta;
+    pile.position.z += state.speed * delta;
+    pile.scale.setScalar(THREE.MathUtils.damp(pile.scale.x, 1, 9, delta));
+
+    if (pile.userData.life <= 0 || pile.position.z > 13) {
+      activeWastePiles.splice(i, 1);
+      releaseWastePile(pile);
     }
   }
 
@@ -1044,6 +1340,7 @@ function animate() {
   const delta = Math.min(clock.getDelta(), 0.04);
   const elapsed = clock.elapsedTime;
   updateFeedback(delta);
+  updateGlobalTimers(delta);
 
   if (isGameplayActive()) {
     updatePlayer(delta, elapsed);
@@ -1086,6 +1383,7 @@ function handleControlAction(action) {
 }
 
 startButton.addEventListener('click', activateOverlayAction);
+buyHealthButton.addEventListener('click', buyHealth);
 
 languageSelect.addEventListener('change', (event) => {
   const nextLanguage = event.target.value;
