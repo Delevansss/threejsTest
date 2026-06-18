@@ -404,7 +404,7 @@ function createCoin() {
   const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.1, 28), materials.coin);
   coin.rotation.x = Math.PI / 2;
   coin.castShadow = true;
-  coin.userData.collider = { width: 0.9, height: 1.1, depth: 0.9, y: 0.95 };
+  coin.userData.collider = { width: 0.95, height: 0.8, depth: 0.95, y: 0 };
   return coin;
 }
 
@@ -942,6 +942,16 @@ function clearAllCoins() {
   updateShopUI();
 }
 
+function removeObstacleCoins(obstacle) {
+  for (let i = activeCoins.length - 1; i >= 0; i -= 1) {
+    const coin = activeCoins[i];
+    if (coin.userData.obstacleId === obstacle.userData.id) {
+      activeCoins.splice(i, 1);
+      releaseCoin(coin);
+    }
+  }
+}
+
 function releaseWastePile(pile) {
   pile.visible = false;
   scene.remove(pile);
@@ -1069,20 +1079,22 @@ function spawnObstacle() {
   obstacle.position.set(LANES[lane], 0, -64 - Math.random() * 9);
   obstacle.rotation.y = (Math.random() - 0.5) * 0.12;
   obstacle.userData.lane = lane;
+  obstacle.userData.id = Math.random().toString(36).slice(2);
   activeObstacles.push(obstacle);
 
   if (kind === 'jump' || kind === 'crouch') {
-    spawnCoinForObstacle(kind, lane, obstacle.position.z);
+    spawnCoinForObstacle(kind, lane, obstacle.position.z, obstacle.userData.id);
   }
 }
 
-function spawnCoinForObstacle(kind, lane, z) {
+function spawnCoinForObstacle(kind, lane, z, obstacleId) {
   const coin = getCoin();
-  const y = kind === 'jump' ? 2.35 : 0.78;
+  const y = kind === 'jump' ? 3.05 : 0.62;
   coin.position.set(LANES[lane], y, z);
   coin.rotation.y = Math.random() * Math.PI;
   coin.userData.lane = lane;
   coin.userData.kind = kind;
+  coin.userData.obstacleId = obstacleId;
   activeCoins.push(coin);
 }
 
@@ -1147,7 +1159,7 @@ function collidesWithPlayerObject(object) {
   const collider = object.userData.collider;
   const objectBox = {
     x: object.position.x,
-    y: collider.y,
+    y: object.position.y + collider.y,
     z: object.position.z,
     width: collider.width,
     height: collider.height,
@@ -1228,6 +1240,7 @@ function updateWorld(delta) {
     obstacle.position.z += state.speed * delta;
 
     if (collidesWithPlayer(obstacle)) {
+      removeObstacleCoins(obstacle);
       activeObstacles.splice(i, 1);
       releaseObstacle(obstacle);
       handleObstacleHit();
