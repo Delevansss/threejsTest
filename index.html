@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080a12" />
+    <meta name="description" content="A procedural poem about two lives and the third life between them." />
+    <title>The Marriage 2.0</title>
+  </head>
+  <body>
+    <main id="app">
+      <canvas id="world" aria-label="The Marriage 2.0 interactive world"></canvas>
+      <section id="intro" class="overlay visible">
+        <div class="title-lockup">
+          <p class="eyebrow">A PROCEDURAL POEM</p>
+          <h1>THE<br />MARRIAGE</h1>
+          <div class="hairline"></div>
+          <p class="invitation">Move. Notice. Remember.</p>
+          <button id="begin" type="button">ENTER THE SPACE</button>
+        </div>
+      </section>
+      <section id="ending" class="overlay" aria-live="polite">
+        <div class="ending-copy">
+          <p class="eyebrow">WHAT REMAINS</p>
+          <p id="revelation">You kept looking at two lives.</p>
+          <button id="again" type="button">BEGIN AGAIN</button>
+        </div>
+      </section>
+      <div id="hud" aria-hidden="true">
+        <div class="mark">II<span>·</span>III</div>
+        <div class="time"><span id="time-value">00:00</span><i></i></div>
+      </div>
+      <div id="whisper" aria-live="polite"></div>
+      <div id="cursor"><i></i></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

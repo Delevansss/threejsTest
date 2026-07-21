@@ -1,0 +1,139 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400&family=Manrope:wght@300;400;500&display=swap');
+
+:root {
+  color-scheme: dark;
+  font-family: Manrope, sans-serif;
+  background: #080a12;
+  color: #f2efe9;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+html, body, #app { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { background: #080a12; }
+button { font: inherit; }
+
+#world {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: none;
+}
+
+#world::selection { background: transparent; }
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 1.4s ease, visibility 1.4s;
+  background: radial-gradient(circle at center, rgba(10,12,22,.28), rgba(5,6,11,.84));
+  z-index: 5;
+}
+
+.overlay.visible { opacity: 1; visibility: visible; pointer-events: auto; }
+.title-lockup, .ending-copy { text-align: center; }
+.eyebrow {
+  margin: 0 0 24px;
+  color: rgba(242,239,233,.48);
+  font: 300 10px/1 DM Mono, monospace;
+  letter-spacing: .46em;
+}
+
+h1 {
+  margin: 0;
+  color: #f3eee8;
+  font: 300 clamp(44px, 8vw, 112px)/.78 Manrope, sans-serif;
+  letter-spacing: -.075em;
+}
+
+.hairline { width: 1px; height: 54px; margin: 30px auto 20px; background: linear-gradient(transparent, rgba(255,255,255,.62), transparent); }
+.invitation { margin: 0 0 30px; color: rgba(242,239,233,.74); font: 300 13px/1.5 DM Mono, monospace; letter-spacing: .12em; }
+
+button {
+  padding: 13px 22px;
+  border: 1px solid rgba(255,255,255,.24);
+  color: rgba(255,255,255,.86);
+  background: rgba(255,255,255,.035);
+  font: 400 10px/1 DM Mono, monospace;
+  letter-spacing: .22em;
+  cursor: pointer;
+  transition: background .35s, border-color .35s, color .35s;
+}
+
+button:hover, button:focus-visible { outline: none; color: #fff; border-color: rgba(255,255,255,.62); background: rgba(255,255,255,.1); }
+
+#ending { background: radial-gradient(circle at center, rgba(18,14,28,.48), rgba(5,6,11,.92)); }
+#revelation { max-width: 620px; margin: 0 auto 34px; padding: 0 28px; font: 300 clamp(20px, 3.1vw, 38px)/1.4 Manrope, sans-serif; letter-spacing: -.025em; }
+
+#hud {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  padding: 26px 30px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1s;
+}
+
+#hud.visible { opacity: 1; }
+.mark { position: absolute; top: 26px; left: 30px; color: rgba(255,255,255,.5); font: 300 10px/1 DM Mono, monospace; letter-spacing: .2em; }
+.mark span { padding: 0 5px; color: rgba(255,255,255,.18); }
+.time { position: absolute; top: 26px; right: 30px; display: flex; align-items: center; gap: 12px; color: rgba(255,255,255,.42); font: 300 10px/1 DM Mono, monospace; letter-spacing: .12em; }
+.time i { display: block; width: 38px; height: 1px; background: rgba(255,255,255,.18); transform-origin: left; }
+
+#whisper {
+  position: fixed;
+  left: 50%;
+  bottom: 8vh;
+  z-index: 3;
+  translate: -50% 0;
+  color: rgba(255,255,255,.55);
+  font: 300 10px/1.6 DM Mono, monospace;
+  letter-spacing: .18em;
+  text-align: center;
+  opacity: 0;
+  transition: opacity .8s;
+  pointer-events: none;
+}
+#whisper.show { opacity: 1; }
+
+#cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+  z-index: 10;
+  border: 1px solid rgba(255,255,255,.35);
+  border-radius: 50%;
+  translate: -50% -50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: width .22s, height .22s, opacity .3s, border-color .3s;
+}
+#cursor i { position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; border-radius: 50%; background: white; translate: -50% -50%; }
+#cursor.active { width: 44px; height: 44px; border-color: rgba(255,255,255,.68); }
+body.playing #cursor { opacity: 1; }
+
+@media (pointer: coarse) {
+  #cursor { display: none; }
+  #world { cursor: default; }
+  .invitation::after { content: ' Touch and guide.'; }
+}
+
+@media (max-width: 600px) {
+  #hud { padding: 20px; }
+  .mark { top: 20px; left: 20px; }
+  .time { top: 20px; right: 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay, #hud, #whisper { transition-duration: .01ms; }
+}
