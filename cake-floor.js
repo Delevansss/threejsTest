@@ -1,22 +1,30 @@
 "use strict";
 
-function createCakeFloor({map, game, width, height, right, isClear, savedDepletion}) {
+function createCakeFloor({map, game, width, height, right, originX, isClear, savedDepletion, refreshDistantCakes}) {
   const spacingX = 29, spacingY = 25, firstY = 97, rows = 18, spriteSize = 22;
   const stackSize = 50, visibleLayers = 4;
+  const cellCount = rows * 2;
+  const densityStart = originX - 3000;
+  const refreshBoundary = originX - 3500;
   const lastColumn = Math.floor((right - 10) / spacingX);
   const fullColumn = (1 << rows) - 1;
   const depleted = new Map();
+  const cellSeed = (column, row) => (Math.imul(column, 73856093) ^ Math.imul(row, 19349663)) >>> 0;
+  const cellX = (column, row, seed) => column * spacingX + (row >= rows ? spacingX / 2 : 0) + seed % 13 - 6;
+
   for (const entry of Array.isArray(savedDepletion) ? savedDepletion : []) {
     if (!Array.isArray(entry) || !Number.isSafeInteger(entry[0]) || entry[0] > lastColumn) continue;
     const [column, used] = entry;
-    if (Number.isInteger(used) && used > 0 && used <= fullColumn) {
-      // v51 had one cake per square. Its depleted squares stay empty.
-      depleted.set(column, Array.from({length: rows}, (_, row) => used & (1 << row) ? stackSize : 0));
-    } else if (Array.isArray(used)) {
-      const counts = Array.from({length: rows}, (_, row) =>
-        Number.isInteger(used[row]) && used[row] > 0 ? Math.min(stackSize, used[row]) : 0);
-      if (counts.some(Boolean)) depleted.set(column, counts);
-    }
+    const oldMask = Number.isInteger(used) && used > 0 && used <= fullColumn;
+    if (!oldMask && !Array.isArray(used)) continue;
+    const counts = Array.from({length: cellCount}, (_, row) => {
+      // v51 marked cleared original cells with bits instead of counts.
+      const count = oldMask ? (row < rows && used & (1 << row) ? stackSize : 0) : used[row];
+      if (!Number.isInteger(count) || count <= 0) return 0;
+      if (refreshDistantCakes && cellX(column, row, cellSeed(column, row)) < refreshBoundary) return 0;
+      return Math.min(stackSize, count);
+    });
+    if (counts.some(Boolean)) depleted.set(column, counts);
   }
   const canvas = document.createElement("canvas");
   canvas.id = "cake-floor";
@@ -44,17 +52,26 @@ function createCakeFloor({map, game, width, height, right, isClear, savedDepleti
   let dirty = true;
 
   function* remaining(left, right) {
-    const start = Math.ceil((left - 6) / spacingX);
+    const start = Math.ceil((left - spacingX / 2 - 6) / spacingX);
     const end = Math.min(lastColumn, Math.floor((right + 6) / spacingX));
     for (let column = start; column <= end; column++) {
       const used = depleted.get(column);
-      for (let row = 0; row < rows; row++) {
+      const limit = column * spacingX + spacingX / 2 - 6 < densityStart ? cellCount : rows;
+      for (let row = 0; row < limit; row++) {
         const count = stackSize - (used?.[row] ?? 0);
         if (!count) continue;
-        const seed = (Math.imul(column, 73856093) ^ Math.imul(row, 19349663)) >>> 0;
-        const x = column * spacingX + seed % 13 - 6;
-        const y = firstY + row * spacingY + ((seed >>> 9) % 9) - 4;
-        if (x >= left && x <= right && isClear(x, y)) yield {column, row, x, y, count, flavor: (seed >>> 12) % sprites.length};
+        const seed = cellSeed(column, row);
+        const x = cellX(column, row, seed);
+        if (x < left || x > right) continue;
+        const extra = row >= rows;
+        if (extra) {
+          // Add interleaved piles progressively while retaining each original pile's save coordinates.
+          const depth = x < densityStart ? densityStart - x : 0;
+          const densitySeed = Math.imul(seed ^ (seed >>> 16), 0x7feb352d) >>> 0;
+          if (densitySeed / 4294967296 >= depth / (depth + 1800)) continue;
+        }
+        const y = firstY + (row % rows) * spacingY + (extra ? spacingY / 2 : 0) + ((seed >>> 9) % 9) - 4;
+        if (isClear(x, y)) yield {column, row, x, y, count, flavor: (seed >>> 12) % sprites.length};
       }
     }
   }
@@ -95,8 +112,7 @@ function createCakeFloor({map, game, width, height, right, isClear, savedDepleti
     return closest(point, 15, true);
   }
 
-  function take(position, target, amount) {
-    const radius = reach();
+  function take(position, target, amount, radius = reach()) {
     const spread = 18 + 20 * Math.sqrt(amount);
     const candidates = [];
     const left = Math.max(position.x - radius, target.x - spread);
@@ -112,7 +128,7 @@ function createCakeFloor({map, game, width, height, right, isClear, savedDepleti
       const bites = Math.min(amount - eaten, count);
       let used = depleted.get(column);
       if (!used) {
-        used = Array(rows).fill(0);
+        used = Array(cellCount).fill(0);
         depleted.set(column, used);
       }
       used[row] += bites;
@@ -129,7 +145,7 @@ function createCakeFloor({map, game, width, height, right, isClear, savedDepleti
   return {
     paint, targetAt, take,
     isInReach: (position, target) => distance(position, target) <= reach() ** 2,
-    nearest: position => closest(position, reach()),
+    nearest: (position, radius = reach()) => closest(position, radius),
     getDepletion: () => [...depleted],
     reset() { depleted.clear(); dirty = true; },
   };

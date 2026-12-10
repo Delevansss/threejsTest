@@ -58,17 +58,17 @@ window.FactoryArt = (() => {
   }
   function smallCake(p, v) {
     const {rect, oval, poly} = p;
-    const [icing, filling, topping] = [
-      ["#ffc8c2", "#db607e", "#c54e68"], ["#f5dabd", "#8d5144", "#754451"],
-      ["#fff0bb", "#da9b52", "#e7aa3c"], ["#d9ebea", "#719d9d", "#608791"],
-    ][v.tier || 0];
-    oval(8, 13, 7, 1, shadow);
-    poly([[1,7],[9,3],[15,6],[15,11],[7,14],[1,11]], ink);
-    poly([[2,8],[9,6],[14,7],[14,10],[7,13],[2,11]], "#d99456");
-    poly([[2,9],[7,11],[14,8],[14,9],[7,12],[2,10]], filling);
-    poly([[2,7],[9,4],[14,6],[7,9]], icing);
-    rect(4,7,3,1,white);rect(6,5,3,1,icing);
-    rect(8,4,3,2,topping);rect(9,3,1,1,white);
+    const carton = ["#dc4746", "#ca3949", "#d95935", "#bf4143"][v.tier || 0];
+    oval(8, 14, 7, 1, shadow);
+    poly([[1,7],[4,5],[12,5],[15,7],[13,11],[3,11]], "#893832");
+    for (const [x, y, lean] of [[3,3,2], [6,1,0], [9,2,0], [12,3,-2]]) {
+      poly([[x,y],[x+2,y],[x+2+lean,10],[x+lean,10]], "#b27535");
+      poly([[x,y],[x+1,y],[x+1+lean,9],[x+lean,9]], "#ffd369");
+      rect(x, y, 2, 1, "#fff0a0");
+    }
+    poly([[1,6],[5,8],[11,8],[15,6],[13,14],[11,15],[5,15],[3,14]], ink);
+    poly([[2,7],[5,9],[11,9],[14,7],[12,14],[4,14]], carton);
+    rect(7, 11, 3, 2, "#ffd773");
   }
   function stripeAwning(p,x,y,w) {
     const {rect,poly}=p;
@@ -146,16 +146,19 @@ window.FactoryArt = (() => {
     const dir=v.direction||"down", back=["up","n","north"].includes(dir);
     const left=["left","w","west"].includes(dir), side=left||["right","e","east"].includes(dir);
     const bob=v.walking && v.frame%2 ? -1 : 0;
-    oval(22,41,11,3,shadow);ctx.save();ctx.translate(0,bob);
+    if(!v.riding)oval(22,41,11,3,shadow);
+    ctx.save();ctx.translate(0,bob);
     if(left){ctx.translate(44,0);ctx.scale(-1,1);}
     const feet = v.walking ? v.frame%2 : 0;
     const shoeColor=v.jet?rose:v.skates?pine:ink;
-    box(15,35+feet,6,5,shoeColor);box(23,36-feet,6,5,shoeColor);
-    rect(15,39+feet,5,1,v.skates?brass:"#8c6250");rect(24,40-feet,6,1,v.skates?brass:"#8c6250");
-    if(v.jet){rect(12,38,3,2,brass);}
-    if(v.boosting){rect(8,38,6,2,gold);rect(9,39,3,1,rose);}
+    if(!v.riding) {
+      box(15,35+feet,6,5,shoeColor);box(23,36-feet,6,5,shoeColor);
+      rect(15,39+feet,5,1,v.skates?brass:"#8c6250");rect(24,40-feet,6,1,v.skates?brass:"#8c6250");
+      if(v.jet){rect(12,38,3,2,brass);}
+      if(v.boosting){rect(8,38,6,2,gold);rect(9,39,3,1,rose);}
+    }
     poly([[16,22],[27,22],[31,26],[31,30],[28,31],[30,36],[14,36],[14,30],[11,29],[12,25]],ink);
-    poly([[16,23],[27,23],[29,26],[28,30],[27,31],[28,34],[15,34],[17,28],[13,28],[14,25]],maid?"#716783":"#517f78");
+    poly([[16,23],[27,23],[29,26],[28,30],[27,31],[28,34],[15,34],[17,28],[13,28],[14,25]],v.nurse?"#a8c6c1":maid?"#716783":"#517f78");
     rect(12,28,4,4,ink);rect(13,28,3,3,"#f1ac80");rect(29,27,3,4,ink);rect(29,27,2,3,"#ffd09b");
     if(!back) {
       poly([[18,24],[20,25],[24,25],[26,23],[25,29],[27,33],[16,33],[18,29]],cream);
@@ -173,7 +176,14 @@ window.FactoryArt = (() => {
         rect(side?26:17,19,v.active?3:2,v.active?2:1,"#ec9580");rect(24,21,2,1,"#c78365");
       }
     }else{rect(17,16,2,4,"#d99767");rect(23,17,2,3,"#a76b4e");}
-    if(maid) {
+    if(v.nurse) {
+      box(14,5,16,9,white);
+      rect(15,12,14,2,"#b5ccc8");
+      rect(21,6,2,6,rose);rect(19,8,6,2,rose);
+      if(v.active) {
+        box(31,26,6,9,cream);rect(32,29,4,4,rose);rect(32,25,4,2,pine);
+      }
+    }else if(maid) {
       poly([[11,13],[12,8],[16,7],[17,5],[23,6],[25,5],[29,8],[30,12]],ink);
       rect(13,9,16,3,cream);rect(16,7,3,3,white);rect(21,7,3,3,white);rect(26,8,2,3,white);
       oval(12,18,3,4,"#756078");
@@ -183,7 +193,11 @@ window.FactoryArt = (() => {
       rect(14,12,14,2,"#d8c6af");rect(13,14,16,2,rose);rect(23,15,6,1,jam);
       rect(13,23,15,2,rose);poly([[17,24],[22,25],[19,28]],jam);
     }
-    if(v.tool && v.tool!=="hand") {
+    if(v.riding) {
+      poly([[17,32],[29,31],[33,34],[32,40],[27,40],[27,36],[19,36]],ink);
+      poly([[20,33],[29,32],[31,34],[30,37],[28,37],[28,35],[20,35]],"#517f78");
+      rect(28,38,5,2,"#8c6250");
+    } else if(v.tool && v.tool!=="hand") {
       tool(p,v.tool,30,27,v);
       if(v.tool==="dualShovel"){ctx.save();ctx.translate(14,28);ctx.scale(-1,1);tool(p,"shovel",0,0,v);ctx.restore();}
     }
@@ -219,6 +233,15 @@ window.FactoryArt = (() => {
     const body=[rose,"#da9256","#75a799","#9190be"][Math.min(v.tier||0,3)];
     poly([[5,34],[13,37],[34,37],[43,32],[45,34],[37,40],[14,41],[4,37]],ink);
     poly([[6,35],[14,38],[35,38],[43,34],[43,35],[36,39],[14,40],[6,37]],gold);
+    if (v.tier === 3) {
+      box(31,8,12,16,"#d4dce6");rect(33,10,7,2,white);rect(36,15,4,2,brass);
+      box(20,27,13,9,body);
+      poly([[8,21],[34,21],[36,25],[31,31],[17,33],[10,28]],ink);
+      poly([[10,23],[33,23],[34,25],[30,29],[17,31],[12,27]],"#e6dccd");
+      oval(22,22,14,5,ink);oval(22,22,12,4,white);oval(22,22,8,2,"#9dbeb6");
+      if (v.active) glint(p,8,16);
+      return;
+    }
     box(14,29,4,9,wood);box(32,27,4,11,wood);
     poly([[6,23],[9,18],[19,20],[29,19],[32,12],[32,6],[36,8],[39,5],[40,11],[46,14],[46,18],[41,19],[37,17],[35,27],[30,31],[15,31],[10,27],[5,30]],ink);
     poly([[8,23],[10,20],[17,22],[30,21],[34,13],[34,9],[37,11],[39,8],[39,12],[44,15],[44,17],[40,17],[36,15],[33,26],[29,29],[16,29],[11,25],[8,27]],body);
@@ -269,11 +292,21 @@ window.FactoryArt = (() => {
     ctx.save();ctx.translate(2,-1);person(p,v,true);ctx.restore();
     oval(36,37,7,2,shadow);poly([[27,29],[43,29],[41,34],[29,34]],"#825d52");
     rect(28,30,14,2,gold);rect(29,27,12,2,white);
-    if(v.active || v.tier>0){rect(30,25,9,3,"#dd9b73");rect(30,24,9,2,cream);berry(p,32,21,.58);}
+    if(v.active){rect(30,25,9,3,"#dd9b73");rect(30,24,9,2,cream);berry(p,32,21,.58);}
+  }
+  function techMaid(p) {
+    person(p,{},true);
+    const {rect,box}=p;
+    box(14,15,17,6,"#4d8494");
+    rect(16,16,5,1,"#bde6e7");rect(23,16,5,1,"#bde6e7");
+    rect(21,17,2,3,ink);
+    box(30,26,10,12,"#9086b7");
+    rect(32,28,6,6,"#285663");
+    rect(33,29,4,1,mint);rect(33,31,3,1,gold);
   }
   const sizes={smallCake:[16,16],shop:[66,59],toilet:[46,44],player:[44,45],compressor:[55,50],
     rock:[50,45],tonic:[43,44],gas:[34,43],driver:[54,43],toolStock:[48,45],
-    workers:[44,45],vacuum:[32,32],blackHole:[32,32],skates:[34,33]};
+    nurse:[44,45],techMaid:[44,45],vacuum:[32,32],blackHole:[32,32],skates:[34,33]};
   function draw(canvas,kind,v) {
     const p=pen(canvas);
     p.ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -288,14 +321,15 @@ window.FactoryArt = (() => {
       case "gas": gasTank(p);break;
       case "driver": driver(p,v);break;
       case "toolStock": toolMaid(p,v);break;
-      case "workers": person(p,v,true);break;
+      case "nurse": person(p,{...v,nurse:true},true);break;
+      case "techMaid": techMaid(p);break;
       case "skates": p.box(7,12,13,11,rose);p.box(6,22,21,4,cream);p.oval(10,27,3,3,ink);p.oval(23,27,3,3,ink);break;
       case "vacuum": case "blackHole": tool(p,kind,12,18,v);break;
     }
   }
   function update(canvas,kind,v={}) {
     const size=sizes[kind];if(!size)return;
-    const key=[kind,v.tool,v.direction,v.walking?Number(v.frame)%2:"",v.tier,!!v.active,!!v.skates,!!v.jet,!!v.boosting,!!v.feeding].join("/");
+    const key=[kind,v.tool,v.direction,v.walking?Number(v.frame)%2:"",v.tier,!!v.active,!!v.skates,!!v.jet,!!v.boosting,!!v.feeding,!!v.riding].join("/");
     if(canvas.dataset.artKey===key)return;
     if(canvas.width!==size[0]||canvas.height!==size[1]){canvas.width=size[0];canvas.height=size[1];}
     draw(canvas,kind,v);canvas.dataset.artKey=key;
